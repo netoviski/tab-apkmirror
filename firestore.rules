@@ -1,0 +1,176 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPackage(pkg) {
+      return pkg is string && pkg.size() >= 3 && pkg.size() <= 160 && pkg.matches('^[a-zA-Z0-9_.\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTabletProfile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'deviceName', 'androidVersion', 'architecture',
+        'dpi', 'checkIntervalMinutes', 'notificationsEnabled', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'deviceName', 'androidVersion', 'architecture',
+        'dpi', 'checkIntervalMinutes', 'notificationsEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80 &&
+      data.androidVersion is string && data.androidVersion.size() >= 1 && data.androidVersion.size() <= 20 &&
+      data.architecture in ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'universal'] &&
+      data.dpi is string && data.dpi.size() >= 1 && data.dpi.size() <= 24 &&
+      data.checkIntervalMinutes is number && data.checkIntervalMinutes >= 1 && data.checkIntervalMinutes <= 1440 &&
+      data.notificationsEnabled is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTrackedApp(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'packageName', 'developer', 'currentVersion',
+        'latestKnownVersion', 'latestReleaseUrl', 'latestPubDate', 'apkmirrorSlug',
+        'iconUrl', 'hasUpdate', 'notifyEnabled', 'lastCheckedAt', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'packageName', 'developer', 'currentVersion',
+        'latestKnownVersion', 'latestReleaseUrl', 'latestPubDate', 'apkmirrorSlug',
+        'iconUrl', 'hasUpdate', 'notifyEnabled', 'lastCheckedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == userId &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+      isValidPackage(data.packageName) &&
+      data.developer is string && data.developer.size() <= 100 &&
+      data.currentVersion is string && data.currentVersion.size() >= 1 && data.currentVersion.size() <= 60 &&
+      data.latestKnownVersion is string && data.latestKnownVersion.size() <= 60 &&
+      data.latestReleaseUrl is string && data.latestReleaseUrl.size() <= 500 &&
+      data.latestPubDate is string && data.latestPubDate.size() <= 80 &&
+      data.apkmirrorSlug is string && data.apkmirrorSlug.size() <= 200 &&
+      data.iconUrl is string && data.iconUrl.size() <= 500 &&
+      data.hasUpdate is bool &&
+      data.notifyEnabled is bool &&
+      data.lastCheckedAt is string && data.lastCheckedAt.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUpdateAlert(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'appId', 'appName', 'packageName',
+        'oldVersion', 'newVersion', 'releaseUrl', 'read', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'appId', 'appName', 'packageName',
+        'oldVersion', 'newVersion', 'releaseUrl', 'read', 'createdAt'
+      ]) &&
+      data.ownerId == userId &&
+      isValidId(data.appId) &&
+      data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 100 &&
+      isValidPackage(data.packageName) &&
+      data.oldVersion is string && data.oldVersion.size() >= 1 && data.oldVersion.size() <= 60 &&
+      data.newVersion is string && data.newVersion.size() >= 1 && data.newVersion.size() <= 60 &&
+      data.releaseUrl is string && data.releaseUrl.size() <= 500 &&
+      data.read is bool &&
+      data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidTabletProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidTabletProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'deviceName', 'androidVersion', 'architecture', 'dpi',
+          'checkIntervalMinutes', 'notificationsEnabled', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /trackedApps/{appId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(appId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isOwner(userId) && isValidId(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(appId) &&
+          isValidTrackedApp(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(appId) &&
+          isValidTrackedApp(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().packageName == existing().packageName &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentVersion', 'latestKnownVersion', 'latestReleaseUrl',
+              'latestPubDate', 'hasUpdate', 'lastCheckedAt', 'iconUrl', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'developer', 'currentVersion', 'apkmirrorSlug',
+              'notifyEnabled', 'hasUpdate', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(appId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      match /notifications/{alertId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(alertId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isOwner(userId) && isValidId(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(alertId) &&
+          isValidUpdateAlert(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(alertId) &&
+          isValidUpdateAlert(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().appId == existing().appId &&
+          incoming().createdAt == existing().createdAt &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(alertId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

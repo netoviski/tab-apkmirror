@@ -1,0 +1,6 @@
+{
+  "name": "TabMirror",
+  "description": "Monitor de atualizações do APKMirror personalizado para o seu tablet Android com notificações no dispositivo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

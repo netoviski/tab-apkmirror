@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "TabletProfile": {
+      "title": "TabletProfile",
+      "description": "Configurações do dispositivo tablet Android e preferências de notificação do usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "androidVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "architecture": {
+          "type": "string",
+          "enum": ["arm64-v8a", "armeabi-v7a", "x86_64", "universal"]
+        },
+        "dpi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "checkIntervalMinutes": {
+          "type": "number"
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "deviceName",
+        "androidVersion",
+        "architecture",
+        "dpi",
+        "checkIntervalMinutes",
+        "notificationsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackedApp": {
+      "title": "TrackedApp",
+      "description": "Aplicativo instalado no tablet monitorado contra lançamentos do APKMirror.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "developer": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "currentVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "latestKnownVersion": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "latestReleaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "latestPubDate": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "apkmirrorSlug": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "iconUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "hasUpdate": {
+          "type": "boolean"
+        },
+        "notifyEnabled": {
+          "type": "boolean"
+        },
+        "lastCheckedAt": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "packageName",
+        "developer",
+        "currentVersion",
+        "latestKnownVersion",
+        "latestReleaseUrl",
+        "latestPubDate",
+        "apkmirrorSlug",
+        "iconUrl",
+        "hasUpdate",
+        "notifyEnabled",
+        "lastCheckedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UpdateAlert": {
+      "title": "UpdateAlert",
+      "description": "Histórico de notificações geradas quando uma nova versão é encontrada no APKMirror.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "oldVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "newVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "releaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "appId",
+        "appName",
+        "packageName",
+        "oldVersion",
+        "newVersion",
+        "releaseUrl",
+        "read",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/TabletProfile"
+      },
+      "description": "Perfil do tablet e configurações de verificação automática do usuário."
+    },
+    "/users/{userId}/trackedApps/{appId}": {
+      "schema": {
+        "$ref": "#/entities/TrackedApp"
+      },
+      "description": "Lista de aplicativos monitorados do tablet com versão instalada e última versão detectada no APKMirror."
+    },
+    "/users/{userId}/notifications/{alertId}": {
+      "schema": {
+        "$ref": "#/entities/UpdateAlert"
+      },
+      "description": "Alertas de atualização emitidos para o dispositivo."
+    }
+  }
+}
