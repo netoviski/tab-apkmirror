@@ -612,7 +612,6 @@ android.nonTransitiveRClass=true
       content: `name: Compilar TabMirror APK
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
@@ -621,18 +620,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configurar Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
+      - name: Configurar Android SDK e Gradle
+        run: |
+          SDK_DIR="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\\n24333f8a63b6825ea9c5514f83c2829b004d1fee\\n8933bad161af4178b1185d1a37fbf41ea5269c55\\n" > "$SDK_DIR/licenses/android-sdk-license"
+          printf "\\n84831b9409646a918e30573bab4c9c91346d8abd\\n" > "$SDK_DIR/licenses/android-sdk-preview-license"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          curl -fSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+          unzip -oq /tmp/gradle.zip -d /tmp
       - name: Gerar APK de Debug
-        run: gradle assembleDebug
+        run: /tmp/gradle-8.9/bin/gradle assembleDebug --no-daemon
       - name: Publicar APK para Download
         uses: actions/upload-artifact@v4
         with:
@@ -770,27 +772,30 @@ jobs:
     steps:
       - name: Criar arquivos do projeto Android
         run: |
-          python3 -c "import base64,json,os; data=json.loads(base64.b64decode('${b64}')); [ (os.makedirs(os.path.dirname(k) or '.', exist_ok=True), open(k,'w',encoding='utf-8').write(v)) for k,v in data.items() ]"
+          mkdir -p android-build
+          python3 -c "import base64,json,os; data=json.loads(base64.b64decode('${b64}')); [ (os.makedirs(os.path.join('android-build', os.path.dirname(k)), exist_ok=True), open(os.path.join('android-build', k),'w',encoding='utf-8').write(v)) for k,v in data.items() ]"
       - name: Configurar Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Aceitar licencas Android SDK
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
+      - name: Configurar Android SDK e Gradle
+        run: |
+          SDK_DIR="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\\n24333f8a63b6825ea9c5514f83c2829b004d1fee\\n8933bad161af4178b1185d1a37fbf41ea5269c55\\n" > "$SDK_DIR/licenses/android-sdk-license"
+          printf "\\n84831b9409646a918e30573bab4c9c91346d8abd\\n" > "$SDK_DIR/licenses/android-sdk-preview-license"
+          echo "sdk.dir=$SDK_DIR" > android-build/local.properties
+          curl -fSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+          unzip -oq /tmp/gradle.zip -d /tmp
       - name: Gerar APK de Debug
-        run: gradle assembleDebug
+        working-directory: android-build
+        run: /tmp/gradle-8.9/bin/gradle assembleDebug --no-daemon
       - name: Publicar APK para Download
         uses: actions/upload-artifact@v4
         with:
           name: TabMirror-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: android-build/app/build/outputs/apk/debug/app-debug.apk
 `;
 }
 
