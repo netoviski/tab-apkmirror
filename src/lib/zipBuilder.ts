@@ -106,7 +106,6 @@ export function buildSingleWorkflowFromFiles(files: AndroidProjectFile[]): strin
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
 
 jobs:
   build:

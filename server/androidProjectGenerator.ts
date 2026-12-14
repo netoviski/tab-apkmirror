@@ -763,7 +763,6 @@ export function buildSingleFileGithubWorkflow(): string {
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
 
 jobs:
   build:
